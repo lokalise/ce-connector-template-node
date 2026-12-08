@@ -5,7 +5,7 @@ import type {
   ItemIdentifier,
   PostAuthResponseRequestBody,
 } from '@lokalise/connector-api-contracts'
-import type { Either } from '@lokalise/node-core'
+import type { Either } from '@lokalise/universal-ts-utils/either'
 import type { ItemListResult } from '../../adapter/itemList/TemplateItemListService.ts'
 
 export const ADAPTER_LABEL = 'connectorAdapter'

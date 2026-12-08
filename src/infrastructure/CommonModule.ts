@@ -1,4 +1,10 @@
-import type { TransactionObservabilityManager } from '@lokalise/node-core'
+import {
+  type ErrorReporter,
+  NoopErrorReporter,
+  NoopObservabilityManager,
+  type TransactionObservabilityManager,
+} from '@lokalise/observability'
+import { BugsnagErrorReporter } from '@lokalise/observability/bugsnag'
 import type { NameAndRegistrationPair } from 'awilix'
 import type { AwilixManager } from 'awilix-manager'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
@@ -35,16 +41,23 @@ export class CommonModule extends AbstractModule<CommonDependencies, ExternalDep
         }
         return externalDependencies.app?.awilixManager
       }),
-      transactionObservabilityManager: asSingletonFunction(() => {
-        if (!externalDependencies.app?.newrelicTransactionManager) {
-          throw new Error('Observability manager is not set')
-        }
-        return externalDependencies.app?.newrelicTransactionManager
-      }),
+      transactionObservabilityManager: asSingletonFunction(
+        (): TransactionObservabilityManager => new NoopObservabilityManager(),
+      ),
+      errorReporter: asSingletonFunction(
+        ({ config }: CommonDependencies): ErrorReporter =>
+          config.vendors.bugsnag.isEnabled
+            ? new BugsnagErrorReporter({
+                apiKey: config.vendors.bugsnag.apiKey ?? '',
+                releaseStage: config.app.appEnv,
+                appVersion: config.app.appVersion,
+              })
+            : new NoopErrorReporter(),
+      ),
     }
   }
 
-  resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
+  override resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
     return {}
   }
 }
@@ -52,6 +65,7 @@ export class CommonModule extends AbstractModule<CommonDependencies, ExternalDep
 export interface CommonDependencies {
   config: Config
   transactionObservabilityManager: TransactionObservabilityManager
+  errorReporter: ErrorReporter
   awilixManager: AwilixManager
 }
 

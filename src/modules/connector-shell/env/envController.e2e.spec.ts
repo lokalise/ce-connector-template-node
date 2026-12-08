@@ -1,7 +1,7 @@
-import { describeContract } from '@lokalise/api-contracts'
+import { describeApiContract } from '@lokalise/api-contracts'
 import { JSON_HEADERS } from '@lokalise/backend-http-client'
 import { getEnvContract } from '@lokalise/connector-api-contracts'
-import { injectGet } from '@lokalise/fastify-api-contracts'
+import { injectByApiContract } from '@lokalise/fastify-api-contracts'
 import type { FastifyInstance } from 'fastify'
 import { getLocal } from 'mockttp'
 import { createTestRequestHeaders } from '../../../../test/fixtures/testHeaders.ts'
@@ -15,7 +15,7 @@ const mockBaseUrl = `http://localhost:${mockPort}`
 const mockServer = getLocal()
 
 describe('envController e2e', () => {
-  describe(describeContract(EnvController.contracts.getEnv), () => {
+  describe(describeApiContract(EnvController.contracts.getEnv), () => {
     let app: FastifyInstance
     beforeAll(async () => {
       app = await getApp({
@@ -42,7 +42,8 @@ describe('envController e2e', () => {
           JSON.stringify([{ id: '1', name: 'dummy' }] satisfies ExternalItem[]),
           JSON_HEADERS,
         )
-      const response = await injectGet(app, getEnvContract, {
+      const response = await injectByApiContract(app, getEnvContract, {
+        queryParams: {},
         headers: createTestRequestHeaders({}, {}),
       })
 

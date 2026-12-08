@@ -1,5 +1,5 @@
 import type { ContentItem, ItemIdentifier } from '@lokalise/connector-api-contracts'
-import type { Either } from '@lokalise/node-core'
+import type { Either } from '@lokalise/universal-ts-utils/either'
 import type { PublishService } from '../../adapter-common/types/AdapterTypes.ts'
 import type { AuthConfig, IntegrationConfig } from '../TemplateAdapter.ts'
 

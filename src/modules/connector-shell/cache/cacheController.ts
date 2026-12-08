@@ -1,9 +1,6 @@
 import { getCacheContract, postCacheItemsContract } from '@lokalise/connector-api-contracts'
-import {
-  buildFastifyNoPayloadRoute,
-  buildFastifyPayloadRoute,
-} from '@lokalise/fastify-api-contracts'
-import { AbstractController, type BuildRoutesReturnType } from 'opinionated-machine'
+import type { RouteOptions } from 'fastify'
+import { AbstractApiController, buildApiRoute } from 'opinionated-machine'
 import { PROTECTED_ROUTE_METADATA_MAPPER } from '../../../prehandlers/integrationConfigPrehandler.ts'
 import type { Adapter } from '../../adapter-common/types/AdapterTypes.ts'
 import type {
@@ -13,7 +10,7 @@ import type {
 
 type CacheControllerContractsType = typeof CacheController.contracts
 
-export class CacheController extends AbstractController<CacheControllerContractsType> {
+export class CacheController extends AbstractApiController<CacheControllerContractsType> {
   public static contracts = {
     getCache: getCacheContract,
     postCacheItems: postCacheItemsContract,
@@ -27,38 +24,48 @@ export class CacheController extends AbstractController<CacheControllerContracts
     this.adapters = dependencies.adapters
   }
 
-  private getCache = buildFastifyNoPayloadRoute(
-    getCacheContract,
-    async (req, reply) => {
-      const items = await this.adapters.template.cacheService.listItems(
-        req.integrationConfig,
-        req.authConfig,
-      )
+  private get getCache() {
+    return buildApiRoute(
+      getCacheContract,
+      async (req) => {
+        const items = await this.adapters.template.cacheService.listItems(
+          req.integrationConfig,
+          req.authConfig,
+        )
 
-      await reply.send({
-        items,
-      })
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+        return {
+          status: 200,
+          body: {
+            items,
+          },
+        }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
 
-  private getCacheItems = buildFastifyPayloadRoute(
-    postCacheItemsContract,
-    async (req, reply) => {
-      const items = await this.adapters.template.cacheService.getItems(
-        req.integrationConfig,
-        req.authConfig,
-        req.body.items,
-      )
+  private get getCacheItems() {
+    return buildApiRoute(
+      postCacheItemsContract,
+      async (req) => {
+        const items = await this.adapters.template.cacheService.getItems(
+          req.integrationConfig,
+          req.authConfig,
+          req.body.items ?? [],
+        )
 
-      await reply.send({
-        items,
-      })
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+        return {
+          status: 200,
+          body: {
+            items,
+          },
+        }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
 
-  buildRoutes(): BuildRoutesReturnType<CacheControllerContractsType> {
+  get routes(): Record<keyof CacheControllerContractsType, RouteOptions> {
     return {
       getCache: this.getCache,
       postCacheItems: this.getCacheItems,

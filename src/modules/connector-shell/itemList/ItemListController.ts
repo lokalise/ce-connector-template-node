@@ -1,6 +1,6 @@
 import { getItemListContract } from '@lokalise/connector-api-contracts'
-import { buildFastifyNoPayloadRoute } from '@lokalise/fastify-api-contracts'
-import { AbstractController, type BuildRoutesReturnType } from 'opinionated-machine'
+import type { RouteOptions } from 'fastify'
+import { AbstractApiController, buildApiRoute } from 'opinionated-machine'
 import { PROTECTED_ROUTE_METADATA_MAPPER } from '../../../prehandlers/integrationConfigPrehandler.ts'
 import type { Adapter } from '../../adapter-common/types/AdapterTypes.ts'
 import type {
@@ -10,7 +10,7 @@ import type {
 
 type ItemListControllerContractsType = typeof ItemListController.contracts
 
-export class ItemListController extends AbstractController<ItemListControllerContractsType> {
+export class ItemListController extends AbstractApiController<ItemListControllerContractsType> {
   public static contracts = {
     getItemList: getItemListContract,
   } as const
@@ -22,27 +22,32 @@ export class ItemListController extends AbstractController<ItemListControllerCon
     this.adapters = dependencies.adapters
   }
 
-  private getItemList = buildFastifyNoPayloadRoute(
-    getItemListContract,
-    async (req, reply) => {
-      const itemListResult = await this.adapters.template.itemListService.getItemList(
-        req.integrationConfig,
-        req.authConfig,
-      )
+  private get getItemList() {
+    return buildApiRoute(
+      getItemListContract,
+      async (req) => {
+        const itemListResult = await this.adapters.template.itemListService.getItemList(
+          req.integrationConfig,
+          req.authConfig,
+        )
 
-      await reply.send({
-        data: itemListResult.items,
-        meta: {
-          cursor: itemListResult.cursor,
-          hasMore: itemListResult.hasMore,
-          count: itemListResult.totalCount,
-        },
-      })
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+        return {
+          status: 200,
+          body: {
+            data: itemListResult.items,
+            meta: {
+              cursor: itemListResult.cursor,
+              hasMore: itemListResult.hasMore,
+              count: itemListResult.totalCount,
+            },
+          },
+        }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
 
-  buildRoutes(): BuildRoutesReturnType<ItemListControllerContractsType> {
+  get routes(): Record<keyof ItemListControllerContractsType, RouteOptions> {
     return {
       getItemList: this.getItemList,
     }

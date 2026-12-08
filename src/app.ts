@@ -3,15 +3,12 @@ import type http from 'node:http'
 import { diContainer, fastifyAwilixPlugin } from '@fastify/awilix'
 import fastifySwagger from '@fastify/swagger'
 import {
-  bugsnagErrorReporter,
-  bugsnagPlugin,
   commonHealthcheckPlugin,
   createErrorHandler,
   getRequestIdFastifyAppConfig,
   metricsPlugin,
-  newrelicTransactionManagerPlugin,
 } from '@lokalise/fastify-extras'
-import { resolveGlobalErrorLogObject, resolveLogger } from '@lokalise/node-core'
+import { resolveLogger } from '@lokalise/observability'
 import scalarFastifyApiReference from '@scalar/fastify-api-reference'
 import type { AwilixContainer } from 'awilix'
 import type { FastifyBaseLogger } from 'fastify'
@@ -23,7 +20,6 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod'
 import { type DependencyInjectionOptions, DIContext, type NestedPartial } from 'opinionated-machine'
-import { stdSerializers } from 'pino'
 import type {
   CommonDependencies,
   DependencyOverrides,
@@ -103,14 +99,6 @@ export async function getApp(
     })
   }
 
-  /**
-   * Since DI config relies on having app-scoped NewRelic instance to be set by the plugin,
-   * we instantiate it earlier than we run the DI initialization.
-   */
-  await app.register(newrelicTransactionManagerPlugin, {
-    isEnabled: config.vendors.newrelic.isEnabled,
-  })
-
   await app.register(fastifyAwilixPlugin, { disposeOnClose: true })
 
   if (configOverrides.healthchecksEnabled !== false) {
@@ -133,20 +121,11 @@ export async function getApp(
   if (configOverrides.monitoringEnabled) {
     await app.register(metricsPlugin, {
       bindAddress: appConfig.bindAddress,
-      errorObjectResolver: resolveGlobalErrorLogObject,
+      errorObjectResolver: (err, correlationId) => ({ err, 'x-request-id': correlationId }),
       logger,
       disablePrometheusRequestLogging: true,
     })
   }
-
-  await app.register(bugsnagPlugin, {
-    isEnabled: config.vendors.bugsnag.isEnabled,
-    bugsnag: {
-      apiKey: config.vendors.bugsnag.apiKey ?? '',
-      releaseStage: appConfig.appEnv,
-      appVersion: appConfig.appVersion,
-    },
-  })
 
   if (nodeEnv.isProduction) {
     await app.register(fastifyGracefulShutdown, {
@@ -154,12 +133,6 @@ export async function getApp(
       timeout: GRACEFUL_SHUTDOWN_TIMEOUT_IN_MSECS,
     })
   }
-  app.setErrorHandler(
-    createErrorHandler({
-      errorReporter: bugsnagErrorReporter,
-    }),
-  )
-
   const diContext = new DIContext<CommonDependencies, Config, ExternalDependencies>(
     diContainer,
     /**
@@ -189,6 +162,13 @@ export async function getApp(
     externalDependencies,
   )
 
+  const { errorReporter } = diContainer.cradle
+  app.setErrorHandler(
+    createErrorHandler({
+      errorReporter,
+    }),
+  )
+
   app.after(() => {
     diContext.registerRoutes(app)
 
@@ -206,7 +186,7 @@ export async function getApp(
       await runAllHealthchecks(app)
     }
   } catch (err) {
-    app.log.error({ error: stdSerializers.err(err as Error) }, 'Error while initializing app: ')
+    app.log.error({ err }, 'Error while initializing app: ')
     throw err
   }
 

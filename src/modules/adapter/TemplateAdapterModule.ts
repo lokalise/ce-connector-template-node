@@ -41,7 +41,7 @@ export class TemplateAdapterModule extends AbstractModule<
     }
   }
 
-  resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
+  override resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
     return {}
   }
 }

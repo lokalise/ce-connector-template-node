@@ -1,12 +1,21 @@
-import type {
-  CONNECTOR_REQUEST_HEADERS_SCHEMA,
-  CONNECTOR_REQUEST_HEADERS_SCHEMA_PRE_SETUP,
-} from '@lokalise/connector-api-contracts'
+import { definePublicError, ErrorType, PublicError } from '@lokalise/errors'
 import type { ApiContractMetadataToRouteMapper } from '@lokalise/fastify-api-contracts'
-import { PublicNonRecoverableError } from '@lokalise/node-core'
 import type { FastifyReply, FastifyRequest, HookHandlerDoneFunction } from 'fastify'
-import type { z } from 'zod/v4'
 import { decodeBase64 } from '../utils/base64Utils.ts'
+
+export const configHeader400ErrorDefinition = definePublicError({
+  code: '400',
+  type: ErrorType.INTERNAL,
+})
+
+export class ConfigHeader400Error extends PublicError.from(configHeader400ErrorDefinition) {}
+
+export const configHeader401ErrorDefinition = definePublicError({
+  code: '401',
+  type: ErrorType.INTERNAL,
+})
+
+export class ConfigHeader401Error extends PublicError.from(configHeader401ErrorDefinition) {}
 
 export const PROTECTED_ROUTE_METADATA_MAPPER = (() => {
   return {
@@ -15,23 +24,21 @@ export const PROTECTED_ROUTE_METADATA_MAPPER = (() => {
 }) satisfies ApiContractMetadataToRouteMapper
 
 export function createIntegrationConfigPrehandler() {
-  return (
-    req: FastifyRequest<{
-      Headers:
-        | z.infer<typeof CONNECTOR_REQUEST_HEADERS_SCHEMA>
-        | z.infer<typeof CONNECTOR_REQUEST_HEADERS_SCHEMA_PRE_SETUP>
-    }>,
-    _res: FastifyReply,
-    done: HookHandlerDoneFunction,
-  ) => {
+  return (req: FastifyRequest, _res: FastifyReply, done: HookHandlerDoneFunction) => {
     // Integration configuration
     const integrationConfigHeaderData = req.headers['ce-config']
+    if (Array.isArray(integrationConfigHeaderData)) {
+      return done(
+        new ConfigHeader400Error({
+          message: 'Configuration data must not be an array',
+        }),
+      )
+    }
     if (integrationConfigHeaderData) {
       const integrationConfigDecoded = decodeBase64(integrationConfigHeaderData)
       if (!integrationConfigDecoded) {
         return done(
-          new PublicNonRecoverableError({
-            errorCode: '401',
+          new ConfigHeader401Error({
             message: 'Invalid configuration data provided',
           }),
         )
@@ -43,16 +50,14 @@ export function createIntegrationConfigPrehandler() {
     const authConfigHeaderData = req.headers['ce-auth']
     if (!authConfigHeaderData) {
       return done(
-        new PublicNonRecoverableError({
-          errorCode: '401',
+        new ConfigHeader401Error({
           message: 'Authorization data not provided',
         }),
       )
     }
     if (Array.isArray(authConfigHeaderData)) {
       return done(
-        new PublicNonRecoverableError({
-          errorCode: '400',
+        new ConfigHeader400Error({
           message: 'Authorization data must not be an array',
         }),
       )
@@ -61,8 +66,7 @@ export function createIntegrationConfigPrehandler() {
     const authConfigDecoded = decodeBase64(authConfigHeaderData)
     if (!authConfigDecoded) {
       return done(
-        new PublicNonRecoverableError({
-          errorCode: '400',
+        new ConfigHeader400Error({
           message: 'Invalid authorization data provided',
         }),
       )

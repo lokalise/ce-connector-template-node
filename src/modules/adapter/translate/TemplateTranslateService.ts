@@ -1,7 +1,18 @@
 import type { ContentItem, ItemIdentifier } from '@lokalise/connector-api-contracts'
-import { PublicNonRecoverableError } from '@lokalise/node-core'
+import { definePublicError, ErrorType, PublicError } from '@lokalise/errors'
+import { z } from 'zod/v4'
 import type { TranslateService } from '../../adapter-common/types/AdapterTypes.ts'
 import type { AuthConfig, IntegrationConfig } from '../TemplateAdapter.ts'
+
+export const failedToFetchContentErrorDefinition = definePublicError({
+  code: 'FAILED_TO_FETCH_CONTENT',
+  type: ErrorType.INTERNAL,
+  detailsSchema: z.looseObject({}),
+})
+
+export class FailedToFetchContentError extends PublicError.from(
+  failedToFetchContentErrorDefinition,
+) {}
 
 export class TemplateTranslateService implements TranslateService<IntegrationConfig, AuthConfig> {
   /**
@@ -24,10 +35,8 @@ export class TemplateTranslateService implements TranslateService<IntegrationCon
 
     // biome-ignore lint/correctness/noConstantCondition: to be replaced with real implementation
     if (false) {
-      throw new PublicNonRecoverableError({
+      throw new FailedToFetchContentError({
         message: 'Could not retrieve content items',
-        errorCode: 'FAILED_TO_FETCH_CONTENT',
-        httpStatusCode: 500,
         details: {
           errors: [],
         },
