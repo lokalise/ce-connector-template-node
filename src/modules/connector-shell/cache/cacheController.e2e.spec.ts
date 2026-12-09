@@ -1,4 +1,4 @@
-import { describeContract } from '@lokalise/api-contracts'
+import { describeApiContract } from '@lokalise/api-contracts'
 import { JSON_HEADERS } from '@lokalise/backend-http-client'
 import type { FastifyInstance } from 'fastify'
 import { getLocal } from 'mockttp'
@@ -13,7 +13,7 @@ const mockBaseUrl = `http://localhost:${mockPort}`
 const mockServer = getLocal()
 
 describe('cacheController e2e', () => {
-  describe(describeContract(CacheController.contracts.getCache), () => {
+  describe(describeApiContract(CacheController.contracts.getCache), () => {
     let app: FastifyInstance
     beforeAll(async () => {
       app = await getApp({

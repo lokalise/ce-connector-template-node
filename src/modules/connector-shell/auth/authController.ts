@@ -3,9 +3,9 @@ import {
   postAuthRefreshContract,
   postAuthResponseContract,
 } from '@lokalise/connector-api-contracts'
-import { buildFastifyPayloadRoute } from '@lokalise/fastify-api-contracts'
-import { InternalError } from '@lokalise/node-core'
-import { AbstractController, type BuildRoutesReturnType } from 'opinionated-machine'
+import { InternalError } from '@lokalise/errors'
+import type { RouteOptions } from 'fastify'
+import { AbstractApiController, buildApiRoute } from 'opinionated-machine'
 import {
   ApiTokenNotSupportedError,
   OAuthNotSupportedError,
@@ -19,7 +19,7 @@ import type {
 
 type AuthControllerContractsType = typeof AuthController.contracts
 
-export class AuthController extends AbstractController<AuthControllerContractsType> {
+export class AuthController extends AbstractApiController<AuthControllerContractsType> {
   public static contracts = {
     postAuth: postAuthContract,
     postAuthRefresh: postAuthRefreshContract,
@@ -34,50 +34,56 @@ export class AuthController extends AbstractController<AuthControllerContractsTy
     this.adapters = dependencies.adapters
   }
 
-  private postAuth = buildFastifyPayloadRoute(postAuthContract, async (req, reply) => {
-    if (this.adapters.template.authServiceAPIKey) {
-      const authConfig = await this.adapters.template.authServiceAPIKey.validate(
-        req.integrationConfig,
-      )
-      return reply.send(authConfig)
-    }
-
-    if (this.adapters.template.authServiceOAuth) {
-      const authorizationUrl =
-        await this.adapters.template.authServiceOAuth.generateAuthorizationUrl(
+  private get postAuth() {
+    return buildApiRoute(postAuthContract, async (req) => {
+      if (this.adapters.template.authServiceAPIKey) {
+        const authConfig = await this.adapters.template.authServiceAPIKey.validate(
           req.integrationConfig,
         )
-      return reply.send({
-        url: authorizationUrl,
-      })
-    }
-
-    throw new InternalError({
-      message: 'No auth service defined for connector',
-      errorCode: 'NO_AUTH_SERVICE_DEFINED',
-      details: {
-        connectorName: this.adapters.template.getConnectorName(),
-      },
-    })
-  })
-
-  private postAuthRefresh = buildFastifyPayloadRoute(
-    postAuthRefreshContract,
-    async (req, reply) => {
-      const resolvedAuthService = this.adapters.template.authServiceAPIKey
-      if (!resolvedAuthService) {
-        throw new ApiTokenNotSupportedError(this.adapters.template.getConnectorName())
+        return { status: 200, body: authConfig }
       }
-      const authConfig = await resolvedAuthService.refresh(req.integrationConfig, req.authConfig)
 
-      return reply.send(authConfig)
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+      if (this.adapters.template.authServiceOAuth) {
+        const authorizationUrl =
+          await this.adapters.template.authServiceOAuth.generateAuthorizationUrl(
+            req.integrationConfig,
+          )
+        return {
+          status: 200,
+          body: {
+            url: authorizationUrl,
+          },
+        }
+      }
 
-  private postAuthResponse = buildFastifyPayloadRoute(
-    postAuthResponseContract,
-    async (req, reply) => {
+      throw InternalError.create({
+        message: 'No auth service defined for connector',
+        code: 'NO_AUTH_SERVICE_DEFINED',
+        details: {
+          connectorName: this.adapters.template.getConnectorName(),
+        },
+      })
+    })
+  }
+
+  private get postAuthRefresh() {
+    return buildApiRoute(
+      postAuthRefreshContract,
+      async (req) => {
+        const resolvedAuthService = this.adapters.template.authServiceAPIKey
+        if (!resolvedAuthService) {
+          throw new ApiTokenNotSupportedError(this.adapters.template.getConnectorName())
+        }
+        const authConfig = await resolvedAuthService.refresh(req.integrationConfig, req.authConfig)
+
+        return { status: 200, body: authConfig }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
+
+  private get postAuthResponse() {
+    return buildApiRoute(postAuthResponseContract, async (req) => {
       const resolvedAuthService = this.adapters.template.authServiceOAuth
       if (!resolvedAuthService) {
         throw new OAuthNotSupportedError(this.adapters.template.getConnectorName())
@@ -85,11 +91,11 @@ export class AuthController extends AbstractController<AuthControllerContractsTy
 
       const credentials = await resolvedAuthService.getAuthCredentials(req.body)
 
-      return reply.send(credentials)
-    },
-  )
+      return { status: 200, body: credentials }
+    })
+  }
 
-  buildRoutes(): BuildRoutesReturnType<AuthControllerContractsType> {
+  get routes(): Record<keyof AuthControllerContractsType, RouteOptions> {
     return {
       postAuth: this.postAuth,
       postAuthRefresh: this.postAuthRefresh,

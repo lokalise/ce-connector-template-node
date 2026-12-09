@@ -1,14 +1,10 @@
-import {
-  executeAndHandleGlobalErrors,
-  globalLogger,
-  resolveGlobalErrorLogObject,
-} from '@lokalise/node-core'
+import { globalLogger, runOrExit } from '@lokalise/observability'
 import { getApp } from './app.ts'
 import { getConfig, nodeEnv } from './infrastructure/config.ts'
 
 async function start() {
   globalLogger.info('Starting application...')
-  const config = executeAndHandleGlobalErrors(getConfig)
+  const config = runOrExit(getConfig)
   const app = await getApp({
     monitoringEnabled: nodeEnv.isProduction,
   })
@@ -19,7 +15,7 @@ async function start() {
       port: config.app.port,
     })
   } catch (err) {
-    app.log.error(resolveGlobalErrorLogObject(err))
+    app.log.error({ err })
     process.exit(1)
   }
 }

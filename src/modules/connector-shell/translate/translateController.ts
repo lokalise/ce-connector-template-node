@@ -1,6 +1,6 @@
 import { postTranslateContract } from '@lokalise/connector-api-contracts'
-import { buildFastifyPayloadRoute } from '@lokalise/fastify-api-contracts'
-import { AbstractController, type BuildRoutesReturnType } from 'opinionated-machine'
+import type { RouteOptions } from 'fastify'
+import { AbstractApiController, buildApiRoute } from 'opinionated-machine'
 import { PROTECTED_ROUTE_METADATA_MAPPER } from '../../../prehandlers/integrationConfigPrehandler.ts'
 import type { Adapter } from '../../adapter-common/types/AdapterTypes.ts'
 import type {
@@ -10,7 +10,7 @@ import type {
 
 type TranslateControllerContractsType = typeof TranslateController.contracts
 
-export class TranslateController extends AbstractController<TranslateControllerContractsType> {
+export class TranslateController extends AbstractApiController<TranslateControllerContractsType> {
   public static contracts = {
     postTranslate: postTranslateContract,
   } as const
@@ -22,23 +22,25 @@ export class TranslateController extends AbstractController<TranslateControllerC
     this.adapters = dependencies.adapters
   }
 
-  private postTranslate = buildFastifyPayloadRoute(
-    postTranslateContract,
-    async (req, reply) => {
-      const items = await this.adapters.template.translateService.getContent(
-        req.integrationConfig,
-        req.authConfig,
-        req.body.locales,
-        req.body.items,
-        req.body.defaultLocale,
-      )
+  private get postTranslate() {
+    return buildApiRoute(
+      postTranslateContract,
+      async (req) => {
+        const items = await this.adapters.template.translateService.getContent(
+          req.integrationConfig,
+          req.authConfig,
+          req.body.locales,
+          req.body.items,
+          req.body.defaultLocale,
+        )
 
-      await reply.send({ items })
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+        return { status: 200, body: { items } }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
 
-  buildRoutes(): BuildRoutesReturnType<TranslateControllerContractsType> {
+  get routes(): Record<keyof TranslateControllerContractsType, RouteOptions> {
     return {
       postTranslate: this.postTranslate,
     }

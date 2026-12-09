@@ -1,6 +1,6 @@
 import {
   AbstractModule,
-  asControllerClass,
+  asApiControllerClass,
   asSingletonFunction,
   type DependencyInjectionOptions,
   type MandatoryNameAndRegistrationPair,
@@ -44,14 +44,14 @@ export class ConnectorShellModule extends AbstractModule<
     }
   }
 
-  resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
+  override resolveControllers(): MandatoryNameAndRegistrationPair<unknown> {
     return {
-      authController: asControllerClass(AuthController),
-      cacheController: asControllerClass(CacheController),
-      publishController: asControllerClass(PublishController),
-      itemListController: asControllerClass(ItemListController),
-      translateController: asControllerClass(TranslateController),
-      envController: asControllerClass(EnvController),
+      authController: asApiControllerClass(AuthController),
+      cacheController: asApiControllerClass(CacheController),
+      publishController: asApiControllerClass(PublishController),
+      itemListController: asApiControllerClass(ItemListController),
+      translateController: asApiControllerClass(TranslateController),
+      envController: asApiControllerClass(EnvController),
     }
   }
 }

@@ -1,4 +1,5 @@
-import { PublicNonRecoverableError } from '@lokalise/node-core'
+import { definePublicError, ErrorType, PublicError } from '@lokalise/errors'
+import { z } from 'zod/v4'
 
 export type CommonErrorParams = {
   message: string
@@ -12,56 +13,84 @@ export type OptionalMessageErrorParams = {
   details?: Record<string, any>
 }
 
-export class EntityNotFoundError extends PublicNonRecoverableError {
+const errorDetailsSchema = z.looseObject({})
+
+const connectorNameDetailsSchema = z.object({ connectorName: z.string() })
+
+export const entityNotFoundErrorDefinition = definePublicError({
+  code: 'ENTITY_NOT_FOUND',
+  type: ErrorType.NOT_FOUND,
+  detailsSchema: errorDetailsSchema,
+})
+
+export class EntityNotFoundError extends PublicError.from(entityNotFoundErrorDefinition) {
   constructor(params: CommonErrorParams) {
     super({
       message: params.message,
-      errorCode: 'ENTITY_NOT_FOUND',
-      httpStatusCode: 404,
-      details: params.details,
+      details: params.details ?? {},
     })
   }
 }
 
-export class CouldNotRetrieveCacheItemsError extends PublicNonRecoverableError {
+export const couldNotRetrieveCacheItemsErrorDefinition = definePublicError({
+  code: 'COULD_NOT_RETRIEVE_CACHE_ITEMS',
+  type: ErrorType.PERMISSION_DENIED,
+  detailsSchema: errorDetailsSchema,
+})
+
+export class CouldNotRetrieveCacheItemsError extends PublicError.from(
+  couldNotRetrieveCacheItemsErrorDefinition,
+) {
   constructor(details?: Record<string, unknown>) {
     super({
       message: 'Could not retrieve cache items',
-      errorCode: 'COULD_NOT_RETRIEVE_CACHE_ITEMS',
-      httpStatusCode: 403,
-      details,
+      details: details ?? {},
     })
   }
 }
 
-export class EmptyTokenError extends PublicNonRecoverableError {
+export const emptyTokenErrorDefinition = definePublicError({
+  code: 'EMPTY_TOKEN',
+  type: ErrorType.UNAUTHENTICATED,
+  detailsSchema: errorDetailsSchema,
+})
+
+export class EmptyTokenError extends PublicError.from(emptyTokenErrorDefinition) {
   constructor(params: OptionalMessageErrorParams = {}) {
     super({
       message: params.message ?? 'Empty token',
-      errorCode: 'EMPTY_TOKEN',
-      httpStatusCode: 401,
-      details: params.details,
+      details: params.details ?? {},
     })
   }
 }
 
-export class ThirdPartyAuthenticationError extends PublicNonRecoverableError {
+export const thirdPartyAuthenticationErrorDefinition = definePublicError({
+  code: 'AUTH_ERROR',
+  type: ErrorType.PERMISSION_DENIED,
+  detailsSchema: errorDetailsSchema,
+})
+
+export class ThirdPartyAuthenticationError extends PublicError.from(
+  thirdPartyAuthenticationErrorDefinition,
+) {
   constructor(params: OptionalMessageErrorParams = {}) {
     super({
       message: params.message ?? 'Authentication to third party service failed',
-      errorCode: 'AUTH_ERROR',
-      httpStatusCode: 403,
-      details: params.details,
+      details: params.details ?? {},
     })
   }
 }
 
-export class OAuthNotSupportedError extends PublicNonRecoverableError {
+export const oAuthNotSupportedErrorDefinition = definePublicError({
+  code: 'OAUTH_AUTH_NOT_SUPPORTED',
+  type: ErrorType.BAD_REQUEST,
+  detailsSchema: connectorNameDetailsSchema,
+})
+
+export class OAuthNotSupportedError extends PublicError.from(oAuthNotSupportedErrorDefinition) {
   constructor(connectorName: string) {
     super({
       message: 'OAUTH auth not supported by connector',
-      errorCode: 'OAUTH_AUTH_NOT_SUPPORTED',
-      httpStatusCode: 400,
       details: {
         connectorName,
       },
@@ -69,12 +98,18 @@ export class OAuthNotSupportedError extends PublicNonRecoverableError {
   }
 }
 
-export class ApiTokenNotSupportedError extends PublicNonRecoverableError {
+export const apiTokenNotSupportedErrorDefinition = definePublicError({
+  code: 'API_TOKEN_AUTH_NOT_SUPPORTED',
+  type: ErrorType.BAD_REQUEST,
+  detailsSchema: connectorNameDetailsSchema,
+})
+
+export class ApiTokenNotSupportedError extends PublicError.from(
+  apiTokenNotSupportedErrorDefinition,
+) {
   constructor(connectorName: string) {
     super({
       message: 'API token auth not supported by connector',
-      errorCode: 'API_TOKEN_AUTH_NOT_SUPPORTED',
-      httpStatusCode: 400,
       details: {
         connectorName,
       },

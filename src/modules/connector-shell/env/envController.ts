@@ -1,6 +1,6 @@
 import { getEnvContract } from '@lokalise/connector-api-contracts'
-import { buildFastifyNoPayloadRoute } from '@lokalise/fastify-api-contracts'
-import { AbstractController, type BuildRoutesReturnType } from 'opinionated-machine'
+import type { RouteOptions } from 'fastify'
+import { AbstractApiController, buildApiRoute } from 'opinionated-machine'
 import { PROTECTED_ROUTE_METADATA_MAPPER } from '../../../prehandlers/integrationConfigPrehandler.ts'
 import type { Adapter } from '../../adapter-common/types/AdapterTypes.ts'
 import type {
@@ -10,7 +10,7 @@ import type {
 
 type EnvControllerContractsType = typeof EnvController.contracts
 
-export class EnvController extends AbstractController<EnvControllerContractsType> {
+export class EnvController extends AbstractApiController<EnvControllerContractsType> {
   public static contracts = {
     getEnv: getEnvContract,
   } as const
@@ -23,28 +23,33 @@ export class EnvController extends AbstractController<EnvControllerContractsType
     this.adapters = dependencies.adapters
   }
 
-  private getEnv = buildFastifyNoPayloadRoute(
-    getEnvContract,
-    async (req, reply) => {
-      const localeData = await this.adapters.template.envService.getLocales(
-        req.integrationConfig,
-        req.authConfig,
-      )
+  private get getEnv() {
+    return buildApiRoute(
+      getEnvContract,
+      async (req) => {
+        const localeData = await this.adapters.template.envService.getLocales(
+          req.integrationConfig,
+          req.authConfig,
+        )
 
-      const cacheItemStructure = await this.adapters.template.envService.getCacheItemStructure(
-        req.integrationConfig,
-        req.authConfig,
-      )
+        const cacheItemStructure = await this.adapters.template.envService.getCacheItemStructure(
+          req.integrationConfig,
+          req.authConfig,
+        )
 
-      await reply.send({
-        ...localeData,
-        cacheItemStructure,
-      })
-    },
-    PROTECTED_ROUTE_METADATA_MAPPER,
-  )
+        return {
+          status: 200,
+          body: {
+            ...localeData,
+            cacheItemStructure,
+          },
+        }
+      },
+      { contractMetadataToRouteMapper: PROTECTED_ROUTE_METADATA_MAPPER },
+    )
+  }
 
-  buildRoutes(): BuildRoutesReturnType<EnvControllerContractsType> {
+  get routes(): Record<keyof EnvControllerContractsType, RouteOptions> {
     return {
       getEnv: this.getEnv,
     }
