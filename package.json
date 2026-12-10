@@ -33,7 +33,7 @@
     "@lokalise/connector-api-contracts": "^11.16.0",
     "@lokalise/errors": "^2.2.0",
     "@lokalise/fastify-api-contracts": "^9.0.0",
-    "@lokalise/fastify-extras": "^38.0.0",
+    "@lokalise/fastify-extras": "^39.0.0",
     "@lokalise/observability": "^1.2.0",
     "@lokalise/universal-ts-utils": "^4.12.0",
     "@scalar/fastify-api-reference": "^1.55.3",
